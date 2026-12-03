@@ -4,8 +4,7 @@ description: Calculate issue field updates for a status transition.
 inputs:
   field:
     description:
-      Name of the numeric field that stores time in milliseconds. Omit to calculate only the new Status entered at
-      value.
+      Name of the numeric field that stores time in seconds. Omit to calculate only the new Status entered at value.
     required: false
 
 outputs:
@@ -95,8 +94,9 @@ runs:
           if (durationFieldName && Number.isFinite(enteredAt)) {
               const durationField = getField(durationFieldName);
               const total = durationField.value?.number ?? 0;
+              const elapsedSeconds = (transitionAt - enteredAt) / 1000;
 
-              updates.push({field_id: durationField.id, value: total + (transitionAt - enteredAt)});
+              updates.push({field_id: durationField.id, value: total + elapsedSeconds});
           } else if (durationFieldName) {
               core.warning(
                   `Issue #${issue.number} has no previous status timestamp. Tracking starts with this transition.`,
