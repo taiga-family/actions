@@ -1,0 +1,27 @@
+name: Update issue fields
+description: Save a batch of issue field updates.
+
+inputs:
+  updates:
+    description: JSON array of issue field updates.
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - name: Save issue field updates
+      uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9
+      env:
+        ISSUE_FIELD_UPDATES: ${{ inputs.updates }}
+      with:
+        script: |
+          const updates = JSON.parse(process.env.ISSUE_FIELD_UPDATES);
+          if (updates.length === 0) return;
+
+          const { issue } = context.payload;
+          await github.request("POST /repos/{owner}/{repo}/issues/{issue_number}/issue-field-values", {
+            ...context.repo,
+            issue_number: issue.number,
+            issue_field_values: updates,
+          });
+          core.info(`Updated fields for issue #${issue.number}.`);
