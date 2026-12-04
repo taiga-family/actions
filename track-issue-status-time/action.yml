@@ -1,0 +1,106 @@
+name: Track issue status time
+description: Calculate issue field updates for a status transition.
+
+inputs:
+  field:
+    description:
+      Name of the numeric field that stores time in seconds. Omit to calculate only the new Status entered at value.
+    required: false
+
+outputs:
+  updates:
+    description: JSON array of issue field updates to apply together.
+    value: ${{ steps.calculate.outputs.result }}
+
+runs:
+  using: composite
+  steps:
+    - name: Calculate issue field updates
+      id: calculate
+      uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9
+      env:
+        DURATION_FIELD: ${{ inputs.field }}
+      with:
+        script: |
+          const {action, issue} = context.payload;
+
+          if (action !== "status_changed") return [];
+
+          const durationFieldName = process.env.DURATION_FIELD;
+          const {repository} = await github.graphql(
+              `
+                      query IssueTimingFields($owner: String!, $repo: String!, $number: Int!) {
+                        repository(owner: $owner, name: $repo) {
+                          issueFields(first: 100) {
+                            nodes { ... on IssueFieldCommon { name fullDatabaseId } }
+                          }
+                          issue(number: $number) {
+                            issueFieldValues(first: 100) {
+                              nodes {
+                                ... on IssueFieldValueCommon {
+                                  field { ... on IssueFieldCommon { fullDatabaseId } }
+                                }
+                                ... on IssueFieldTextValue { text: value }
+                                ... on IssueFieldNumberValue { number: value }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    `,
+              {...context.repo, number: issue.number},
+          );
+
+          const fields = repository.issueFields.nodes;
+          const values = repository.issue.issueFieldValues.nodes;
+
+          const getField = (name) => {
+              const field = fields.find((field) => field?.name === name);
+
+              if (!field) {
+                  throw new Error(`Issue field "${name}" is missing.`);
+              }
+
+              const value = values.find(
+                  (value) => value?.field?.fullDatabaseId === field.fullDatabaseId,
+              );
+
+              return {id: Number(field.fullDatabaseId), value};
+          };
+
+          const enteredAtField = getField('Status entered at');
+          const enteredAt = Date.parse(enteredAtField.value?.text);
+
+          const {
+              data: {created_at: runCreatedAt},
+          } = await github.rest.actions.getWorkflowRun({
+              ...context.repo,
+              run_id: context.runId,
+          });
+
+          const transitionAt = Date.parse(runCreatedAt);
+
+          if (transitionAt <= enteredAt) {
+              return [];
+          }
+
+          const updates = [
+              {
+                  field_id: enteredAtField.id,
+                  value: new Date(transitionAt).toISOString(),
+              },
+          ];
+
+          if (durationFieldName && Number.isFinite(enteredAt)) {
+              const durationField = getField(durationFieldName);
+              const total = durationField.value?.number ?? 0;
+              const elapsedSeconds = (transitionAt - enteredAt) / 1000;
+
+              updates.push({field_id: durationField.id, value: total + elapsedSeconds});
+          } else if (durationFieldName) {
+              core.warning(
+                  `Issue #${issue.number} has no previous status timestamp. Tracking starts with this transition.`,
+              );
+          }
+
+          return updates;
