@@ -1,3 +1,10 @@
+## [2.30.0](https://github.com/taiga-family/actions/compare/v2.29.0...v2.30.0) (2026-12-04)
+
+### 🚀 Features
+
+- add issue status time tracking actions ([#773](https://github.com/taiga-family/actions/pull/773))
+  [(27a5a3e)](https://github.com/taiga-family/actions/commit/27a5a3e4af4ba06ec82273d701e125821f0aee4a)
+
 ## [2.29.0](https://github.com/taiga-family/actions/compare/v2.28.0...v2.29.0) (2026-11-24)
 
 This release contains internal technical improvements only. No changes to functionality, UI, or APIs.
