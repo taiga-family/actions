@@ -1,3 +1,7 @@
+## [2.31.0](https://github.com/taiga-family/actions/compare/v2.30.0...v2.31.0) (2026-12-04)
+
+This release contains internal technical improvements only. No changes to functionality, UI, or APIs.
+
 ## [2.30.0](https://github.com/taiga-family/actions/compare/v2.29.0...v2.30.0) (2026-12-04)
 
 ### 🚀 Features
